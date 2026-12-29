@@ -16,18 +16,18 @@ import {
   type RangeSliderValue,
 } from "@/components/ui/slider";
 import { formatTimestamp } from "@/corpus/hydrate";
+import type { CaptureLine, CaptureWindow } from "@/lib/capture-window";
+import { cn } from "@/lib/cn";
 import type {
   FreegakuPhase,
   FreegakuTargetMismatch,
 } from "@/lib/use-freegaku";
 
-export type CaptureSelection = {
+export type CaptureSelection = CaptureWindow & {
   lines: string[];
   selectedText: string;
   start: number;
   end: number;
-  windowStart: number;
-  windowEnd: number;
 };
 
 export type CaptureDraft = {
@@ -135,6 +135,7 @@ export function CaptureEditor({
               {formatPreciseTime(draft.start)}–{formatPreciseTime(draft.end)} · {duration.toFixed(1)}s
             </span>
           </div>
+          <CaptureLines selection={selection} />
           <RangeSlider
             disabled={busy}
             getAriaLabel={(index) => (index === 0 ? "Audio start" : "Audio end")}
@@ -254,6 +255,34 @@ export function CaptureEditor({
         )}
       </div>
     </section>
+  );
+}
+
+/** Which transcript line each part of the audio slider below belongs to. */
+function CaptureLines({ selection }: Readonly<{ selection: CaptureSelection }>) {
+  const { windowStart, windowEnd, windowLines } = selection;
+  const percent = (seconds: number) =>
+    `${(seconds / (windowEnd - windowStart)) * 100}%`;
+  return (
+    <div aria-hidden="true" className="relative h-4">
+      {windowLines.map((line: CaptureLine) => (
+        <span
+          className={cn(
+            "absolute inset-y-0 grid place-items-center rounded-sm border text-[0.6rem] leading-none tabular-nums",
+            line.selected
+              ? "border-primary/60 bg-primary/15 font-bold text-primary"
+              : "border-border text-muted-foreground",
+          )}
+          key={line.label}
+          style={{
+            left: percent(line.start - windowStart),
+            width: percent(line.end - line.start),
+          }}
+        >
+          {line.label}
+        </span>
+      ))}
+    </div>
   );
 }
 

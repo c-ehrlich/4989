@@ -21,6 +21,7 @@ import {
   formatTimestamp,
   type HydratedSegment,
 } from "@/corpus/hydrate";
+import { getCaptureWindow } from "@/lib/capture-window";
 import { cn } from "@/lib/cn";
 import {
   useFreegaku,
@@ -37,6 +38,8 @@ type YouTubePlayerApi = {
   cueVideoById: (options: { videoId: string; startSeconds?: number }) => void;
   destroy: () => void;
   getCurrentTime: () => number;
+  /** 0 until the video's metadata has loaded. */
+  getDuration: () => number;
   getPlayerState: () => number;
   loadVideoById: (options: { videoId: string; startSeconds?: number }) => void;
   pauseVideo: () => void;
@@ -282,7 +285,12 @@ export function YouTubePlayer({
     (selection: CaptureSelection) => {
       stopPreview();
       const frame = selection.start + (selection.end - selection.start) / 2;
-      setCaptureSelection(selection);
+      const videoEnd = playerRef.current?.getDuration() || Infinity;
+      setCaptureSelection({
+        ...selection,
+        // Past the last line there may be less video left than the window offers.
+        windowEnd: Math.max(selection.end, Math.min(selection.windowEnd, videoEnd)),
+      });
       setCaptureDraft({
         start: selection.start,
         end: selection.end,
@@ -892,15 +900,15 @@ function readTranscriptSelection(
     start = Math.max(first.start, end - 0.25);
     end = Math.min(last.end, start + 0.25);
   }
-  if (!(end > start)) return null;
+  const captureWindow = getCaptureWindow(segments, startIndex, endIndex);
+  if (!(end > start) || !captureWindow) return null;
 
   return {
     selectedText,
     lines: segments.slice(startIndex, endIndex + 1).map((segment) => segment.text),
     start,
     end,
-    windowStart: first.start,
-    windowEnd: last.end,
+    ...captureWindow,
   };
 }
 
